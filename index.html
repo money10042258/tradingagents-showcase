@@ -1,0 +1,265 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TradingAgents 展示站（依原版文件重現）</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,"Noto Sans TC",sans-serif;background:#0b1220;color:#e8eef7}
+.wrap{max-width:1180px;margin:auto;padding:16px} .banner{background:#7c2d12;border:1px solid #f59e0b;padding:12px;border-radius:12px;line-height:1.6}
+h1{margin:14px 0 4px;font-size:28px}.sub{color:#a8b6c8;line-height:1.6}
+.card{background:#131e33;border:1px solid #2a3a57;border-radius:14px;padding:16px;margin:14px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+label{font-size:13px;color:#a8b6c8;display:block;margin-bottom:5px}
+input,select{width:100%;padding:10px;border-radius:9px;border:1px solid #3b4f72;background:#0b1220;color:#fff;font-size:16px}
+button{background:#2563eb;color:#fff;border:0;padding:12px 18px;border-radius:10px;font-size:16px;cursor:pointer;margin:6px 6px 0 0}
+button.alt{background:#334155}button:disabled{opacity:.5}
+.chk{display:flex;gap:14px;flex-wrap:wrap}.chk label{color:#e8eef7;font-size:15px}
+.tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;margin-left:6px;vertical-align:middle}
+.mock{background:#854d0e;color:#fef3c7}.subt{background:#155e75;color:#cffafe}.block{background:#7f1d1d;color:#fecaca}.ok{background:#14532d;color:#bbf7d0}
+.step{border-left:4px solid #334155;padding:10px 12px;margin:10px 0;background:#0f1930;border-radius:0 10px 10px 0;line-height:1.65}
+.step.done{border-color:#22c55e}.step h3{margin:0 0 6px;font-size:17px}
+.big{font-size:34px;font-weight:800}.pos{color:#4ade80}.neg{color:#f87171}.neu{color:#facc15}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px solid #2a3a57;padding:7px;text-align:left;vertical-align:top}
+pre{background:#050a16;padding:12px;border-radius:10px;overflow:auto;white-space:pre-wrap;font-size:13px;line-height:1.5}
+canvas{width:100%;height:220px;background:#050a16;border-radius:10px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.kpi div{background:#0f1930;padding:12px;border-radius:10px}.kpi b{font-size:20px;display:block}
+details{margin-top:10px}summary{cursor:pointer;font-size:17px;font-weight:700}
+@media(max-width:600px){h1{font-size:23px}table{font-size:12px}}
+</style></head><body><div class="wrap">
+<div class="banner"><b>誠實標示：</b>本站依原版公開文件／README（TauricResearch/TradingAgents，Apache-2.0，README v0.7.1）重現，<b>不是原版軟體</b>，未執行、未安裝原版。所有行情、財報、新聞、社群與 LLM 代理發言皆為 <b>mock（模擬）數據</b>，紙上模擬、不下真單、不連真帳戶。原版定位為研究用途，非投資建議。</div>
+<h1>TradingAgents 多 AI 代理金融研究框架</h1>
+<div class="sub">像一間交易公司：四位分析師平行研究 → 多空研究員辯論 → 研究經理裁決 → 交易員計畫 → 風控辯論 → 組合經理核准／否決 → 模擬交易所紙上成交。輸入代號與日期，按下執行即可真操作；同一代號＋日期＋temperature=0 結果可重現（種子決定 mock 數據）。</div>
+
+<div class="card"><h2>① 執行設定（對應原版 CLI 選擇畫面／flags）<span class="tag subt">子集</span></h2>
+<div class="grid">
+<div><label>股票代號 ticker（支援 Yahoo 後綴：0700.HK、7203.T、AZN.L、RELIANCE.NS、.TO、.AX、600519.SS、.SZ、BTC-USD）</label><input id="ticker" value="NVDA"></div>
+<div><label>分析日期 date</label><input id="date" type="date" value="2026-09-01"></div>
+<div><label>LLM provider（mock，不連真 API）</label><select id="provider"><option>openai</option><option>google</option><option>anthropic</option><option>xai</option><option>deepseek</option><option>qwen（DashScope）</option><option>glm（Zhipu）</option><option>minimax</option><option>openrouter</option><option>groq</option><option>mistral</option><option>moonshot/kimi</option><option>nvidia</option><option>azure</option><option>bedrock</option><option>ollama（本地）</option><option>openai_compatible（vLLM/LM Studio/llama.cpp）</option><option>chatgpt（Plus/Pro 訂閱）</option></select></div>
+<div><label>quick_think_llm（分析師／研究員／交易員）</label><input id="quick" value="gpt-6-luna"></div>
+<div><label>deep_think_provider（經理層可不同家）</label><select id="dprovider"><option>（同上）</option><option>anthropic</option><option>openai</option><option>google</option><option>ollama</option></select></div>
+<div><label>deep_think_llm（研究經理／組合經理）</label><input id="deep" value="gpt-6-sol"></div>
+<div><label>max_debate_rounds 多空辯論輪數</label><select id="debate"><option>1</option><option selected>2</option><option>3</option></select></div>
+<div><label>max_risk_rounds 風控辯論輪數</label><select id="risk"><option selected>1</option><option>2</option><option>3</option></select></div>
+<div><label>temperature（0 最可重現；推理模型多半忽略）</label><input id="temp" type="number" step="0.1" min="0" max="1" value="0"></div>
+<div><label>output_language</label><select id="lang"><option>繁體中文</option><option>English</option></select></div>
+</div>
+<p><b>選擇分析師（--analysts）：</b></p>
+<div class="chk">
+<label><input type="checkbox" class="an" value="market" checked> 技術／市場 Technical</label>
+<label><input type="checkbox" class="an" value="sentiment" checked> 情緒 Sentiment</label>
+<label><input type="checkbox" class="an" value="news" checked> 新聞 News</label>
+<label><input type="checkbox" class="an" value="fundamentals" checked> 基本面 Fundamentals</label>
+</div>
+<div class="grid" style="margin-top:12px">
+<div><label>PortfolioContext 現金 cash（USD，留空＝未提供持倉，不等於空倉）</label><input id="cash" type="number" value="25000"></div>
+<div><label>現有持股數量（本代號）</label><input id="qty" type="number" value="120"></div>
+<div><label>平均成本 average_price</label><input id="avg" type="number" value="150"></div>
+<div><label><input type="checkbox" id="jev"> Jev 篩選社群貼文（需 TYPESAFE_API_KEY）<span class="tag mock">mock</span></label>
+<label><input type="checkbox" id="ckpt" checked> checkpoint resume（中斷可續跑）<span class="tag subt">子集</span></label></div>
+</div>
+<button id="run">▶ 執行分析 propagate()</button>
+<button class="alt" id="resume">↩ 從 checkpoint 續跑</button>
+<button class="alt" id="clearCk">清除 checkpoints</button>
+<button class="alt" id="exportBtn" disabled>⬇ 匯出 complete_report.html</button>
+<div id="cli" style="margin-top:10px"></div>
+</div>
+
+<div class="card"><h2>② 代理團隊流程（即時進度）</h2><div id="flow"><p class="sub">尚未執行。按上方「執行分析」。</p></div>
+<canvas id="chart" width="1000" height="220"></canvas><p class="sub">價格走勢圖：mock 序列（種子＝代號＋日期），指標由本站真計算。</p></div>
+
+<div class="card"><h2>③ 最終決策與紙上成交</h2><div id="decision"><p class="sub">執行後顯示五級評等（Buy／Overweight／Hold／Underweight／Sell）、核准與否、模擬交易所成交單。</p></div></div>
+
+<div class="card"><h2>④ 記憶日誌 memory log<span class="tag subt">子集</span></h2>
+<p class="sub">原版：每次決策寫入 ~/.tradingagents/memory/trading_memory.md，之後結算實際報酬與相對基準 alpha 並產生反思，組合經理會讀同代號近期決策。本站存本站記憶體（子集），結算為 mock。</p>
+<div id="mem"></div><button class="alt" id="settle">結算待結算決策 settle_all_pending()</button></div>
+
+<div class="card"><h2>⑤ 回測 backtest（mock）<span class="tag mock">mock</span></h2>
+<p class="sub">原版：run_backtest 在「代號 × 日期」網格跑同一管線，以決策日後第一個收盤進場、相對區域基準 alpha 評分、依評等分組。本站用 mock 報酬示範同一評分方式。</p>
+<div class="grid"><div><label>代號清單（逗號分隔）</label><input id="btTickers" value="NVDA,AAPL"></div>
+<div><label>起始</label><input id="btStart" type="date" value="2026-06-01"></div>
+<div><label>結束</label><input id="btEnd" type="date" value="2026-08-01"></div>
+<div><label>每 N 天一格</label><input id="btEvery" type="number" value="7"></div></div>
+<button id="btRun">執行回測網格</button><div id="btOut"></div></div>
+
+<div class="card"><h2>⑥ Python 用法與設定（原版文件）<span class="tag subt">子集：僅顯示，不執行</span></h2><pre id="py"></pre>
+<details><summary>安裝／Docker／API 金鑰（原版文件摘要，本站不執行）</summary><pre>需 Python 3.11+；conda create -n tradingagents python=3.13 或 uv venv --python 3.13
+pip install .   （uv：uv pip install .）
+Docker：cp .env.example .env（填金鑰）→ docker compose run --rm tradingagents
+Ollama 本地：docker compose --profile ollama run --rm tradingagents-ollama（預設 http://localhost:11434/v1）
+金鑰環境變數：OPENAI_API_KEY / GOOGLE_API_KEY / ANTHROPIC_API_KEY / XAI_API_KEY / DEEPSEEK_API_KEY /
+DASHSCOPE_API_KEY(+_CN) / ZHIPU_API_KEY(+_CN) / MINIMAX_API_KEY(+_CN) / OPENROUTER_API_KEY /
+MISTRAL_API_KEY / MOONSHOT_API_KEY / GROQ_API_KEY / NVIDIA_API_KEY / FRED_API_KEY /
+ALPHA_VANTAGE_API_KEY / TYPESAFE_API_KEY；Azure 用 .env.enterprise；Bedrock 需 pip install ".[bedrock]"
+ChatGPT 訂閱：tradingagents login chatgpt（憑證存 ~/.tradingagents/chatgpt-auth.json）
+CLI：tradingagents 或 python -m cli.main；免問答 flags：--ticker --date --analysts --save --no-show --no-html --portfolio --checkpoint --clear-checkpoints
+TRADINGAGENTS_* 環境變數可跳過對應步驟；TRADINGAGENTS_NO_UPDATE_CHECK=1 關更新檢查
+資料目錄：TRADINGAGENTS_DATA_DIR；記憶：TRADINGAGENTS_MEMORY_LOG_PATH；快取：TRADINGAGENTS_CACHE_DIR
+SEC EDGAR：SEC_EDGAR_USER_AGENT="Your Name your@email.com"</pre></details></div>
+
+<div class="card"><h2>⑦ 覆蓋清單（依 README v0.7.1 盤點編號）</h2><div id="cov"></div>
+<p class="sub">引用：Xiao et al., TradingAgents: Multi-Agents LLM Financial Trading Framework, arXiv:2412.20138（2025）。授權 Apache-2.0。原版架構以 LangGraph 建置；本站以瀏覽器 JS 重現流程，未用 LangGraph。</p></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const _store={};const store={getItem:k=>_store[k]??null,setItem:(k,v)=>{_store[k]=String(v)},removeItem:k=>{delete _store[k]}};
+function hash(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
+function rng(seed){let a=seed;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const fmt=(n,d=2)=>Number(n).toFixed(d), pct=n=>(n>=0?'+':'')+fmt(n*100)+'%';
+let lastState=null, running=false;
+function genData(ticker,date,temp){
+ const r=rng(hash(ticker+date)); const base=40+r()*260; let p=base, prices=[];
+ for(let i=0;i<120;i++){p*=1+(r()-0.485)*0.03;prices.push(p)}
+ if(temp>0){const r2=rng(Date.now()%100000);prices=prices.map(x=>x*(1+(r2()-0.5)*temp*0.02))}
+ return {prices,r};
+}
+function sma(a,n){const s=a.slice(-n);return s.reduce((x,y)=>x+y,0)/s.length}
+function emaSeries(a,n){const k=2/(n+1);let e=a[0],out=[];for(const x of a){e=x*k+e*(1-k);out.push(e)}return out}
+function rsi(a,n=14){let g=0,l=0;for(let i=a.length-n;i<a.length;i++){const d=a[i]-a[i-1];if(d>0)g+=d;else l-=d}return l===0?100:100-100/(1+g/l)}
+function draw(prices){const c=$('chart'),x=c.getContext('2d');x.clearRect(0,0,1000,220);
+ const mn=Math.min(...prices),mx=Math.max(...prices),Y=v=>205-(v-mn)/(mx-mn)*190;
+ x.strokeStyle='#38bdf8';x.lineWidth=2;x.beginPath();prices.forEach((v,i)=>{const px=i/(prices.length-1)*980+10;i?x.lineTo(px,Y(v)):x.moveTo(px,Y(v))});x.stroke();
+ x.strokeStyle='#f59e0b';x.beginPath();prices.forEach((v,i)=>{if(i<19)return;const m=sma(prices.slice(0,i+1),20),px=i/(prices.length-1)*980+10;i===19?x.moveTo(px,Y(m)):x.lineTo(px,Y(m))});x.stroke();
+ x.fillStyle='#a8b6c8';x.font='13px sans-serif';x.fillText('藍=收盤(mock) 橘=SMA20  高 '+fmt(mx)+' 低 '+fmt(mn),12,16);}
+function analyze(ticker,date,temp){
+ const {prices,r}=genData(ticker,date,temp);const last=prices[119];
+ const e12=emaSeries(prices,12),e26=emaSeries(prices,26),macd=e12[119]-e26[119];
+ const sig=emaSeries(e12.map((v,i)=>v-e26[i]),9)[119];
+ const ind={last,sma20:sma(prices,20),sma50:sma(prices,50),rsi:rsi(prices),macd,hist:macd-sig,
+  ret20:last/prices[99]-1,vol:Math.sqrt(prices.slice(-20).map((v,i,a)=>i?Math.log(v/a[i-1]):0).reduce((s,v)=>s+v*v,0)/19)*Math.sqrt(252)};
+ const fund={rev:(r()*80+5),growth:r()*0.5-0.08,margin:r()*0.4-0.02,pe:8+r()*45,debt:r()*1.8,roe:r()*0.35-0.03,fcf:r()*30-3};
+ const sent={bull:Math.round(r()*45+15),bear:Math.round(r()*35+8)};sent.neu=100-sent.bull-sent.bear;
+ sent.score=(sent.bull-sent.bear)/100;
+ const news={macro:r()*2-1,rate:r()*2-1,sector:r()*2-1};
+ const scores={};
+ scores.market=(ind.last>ind.sma50?0.35:-0.35)+(ind.macd>sig?0.25:-0.25)+((ind.rsi-50)/100)+(ind.ret20>0?0.15:-0.15);
+ scores.fundamentals=(fund.growth>0.1?0.3:fund.growth>0?0.1:-0.3)+(fund.margin>0.15?0.25:-0.1)+(fund.pe<25?0.2:fund.pe>45?-0.25:0)+(fund.debt>1.2?-0.2:0.1);
+ scores.sentiment=sent.score; scores.news=(news.macro+news.sector)/3;
+ return {prices,ind,fund,sent,news,scores};
+}
+const NAMES={market:'技術分析師 Technical Analyst',sentiment:'情緒分析師 Sentiment Analyst',news:'新聞分析師 News Analyst',fundamentals:'基本面分析師 Fundamentals Analyst'};
+function report(k,a,ticker){
+ const i=a.ind,f=a.fund,s=a.sent,n=a.news;
+ if(k==='market')return `收盤 ${fmt(i.last)}（mock 已驗證快照概念），SMA20 ${fmt(i.sma20)}、SMA50 ${fmt(i.sma50)}，RSI(14) ${fmt(i.rsi,1)}，MACD ${fmt(i.macd)}／訊號差 ${fmt(i.hist)}，20日報酬 ${pct(i.ret20)}，年化波動 ${pct(i.vol)}。${i.last>i.sma50?'價格在 SMA50 之上，中期趨勢偏多':'價格在 SMA50 之下，中期趨勢偏空'}；${i.rsi>70?'RSI 過熱，追高風險大':i.rsi<30?'RSI 超賣，可能反彈':'RSI 中性區'}。`;
+ if(k==='fundamentals')return `營收規模約 $${fmt(f.rev,1)}B（mock），成長 ${pct(f.growth)}，淨利率 ${pct(f.margin)}，P/E ${fmt(f.pe,1)}，負債比 ${fmt(f.debt)}，ROE ${pct(f.roe)}，自由現金流 $${fmt(f.fcf,1)}B。${f.growth>0.1&&f.margin>0.15?'成長與獲利兼具，內在價值有支撐':'留意紅旗：成長／獲利／估值至少一項偏弱'}。美股財報原版取 SEC EDGAR「as filed」申報日版本（point-in-time，防未來函數）；非美股走 Yahoo，歷史日期會 withheld 不給。`;
+ if(k==='sentiment')return `彙整新聞標題＋StockTwits＋Reddit（mock）：看多 ${s.bull}%／看空 ${s.bear}%／中立 ${s.neu}%，情緒分數 ${fmt(s.score)}。${$('jev').checked?'已啟用 Jev 篩選（mock）：非本公司貼文已剔除並依立場計數。':'未啟用 Jev 篩選，貼文未過濾（原版需 TYPESAFE_API_KEY）。'}短期市場情緒${s.score>0.15?'偏熱':s.score<-0.15?'偏冷':'中性'}。`;
+ return `全球新聞與總經（mock，原版含 FRED 總經與 Polymarket）：總經動能 ${fmt(n.macro)}、利率環境 ${fmt(n.rate)}、產業風向 ${fmt(n.sector)}。${n.macro>0?'宏觀順風':'宏觀逆風'}，${ticker} 所屬產業${n.sector>0?'受惠':'承壓'}。`;
+}
+function stepHTML(title,body,tag){return `<div class="step done"><h3>${title}${tag||''}</h3>${body}</div>`}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function run(resume){
+ if(running)return; running=true;$('run').disabled=true;
+ const ticker=($('ticker').value||'NVDA').trim().toUpperCase(),date=$('date').value||'2026-09-01';
+ const analysts=[...document.querySelectorAll('.an:checked')].map(e=>e.value);
+ if(!analysts.length){alert('至少選一位分析師');running=false;$('run').disabled=false;return}
+ const temp=parseFloat($('temp').value||0),a=analyze(ticker,date,temp);
+ $('cli').innerHTML=`<pre>tradingagents --ticker ${ticker} --date ${date} --analysts ${analysts.join(',')} --save${$('ckpt').checked?' --checkpoint':''}
+TRADINGAGENTS_LLM_PROVIDER=${$('provider').value} TRADINGAGENTS_QUICK_THINK_LLM=${$('quick').value} TRADINGAGENTS_DEEP_THINK_LLM=${$('deep').value} TRADINGAGENTS_MAX_DEBATE_ROUNDS=${$('debate').value} TRADINGAGENTS_MAX_RISK_ROUNDS=${$('risk').value}</pre>`;
+ $('py').textContent=`from tradingagents.graph.trading_graph import TradingAgentsGraph\nfrom tradingagents.default_config import DEFAULT_CONFIG\nfrom tradingagents.portfolio import PortfolioContext\n\nconfig = DEFAULT_CONFIG.copy()\nconfig["llm_provider"] = "${$('provider').value.split('（')[0]}"\nconfig["quick_think_llm"] = "${$('quick').value}"   # 分析師/研究員/交易員\nconfig["deep_think_llm"] = "${$('deep').value}"    # 研究經理/組合經理\nconfig["max_debate_rounds"] = ${$('debate').value}\nconfig["temperature"] = ${temp}\n\nta = TradingAgentsGraph(debug=True, config=config)\nportfolio = PortfolioContext.model_validate({\n    "cash": ${$('cash').value||0}, "currency": "USD",\n    "positions": [{"ticker": "${ticker}", "quantity": ${$('qty').value||0}, "average_price": ${$('avg').value||0}}],\n})\nstate, decision = ta.propagate("${ticker}", "${date}", portfolio=portfolio)\nprint(decision)\nta.save_reports(state, "${ticker}")  # 含 complete_report.html`;
+ draw(a.prices);
+ let html=stepHTML('0. 公司身分解析（確定性）',`${ticker} 於 ${date}：身分先由代號確定解析，避免代理認錯公司（原版機制）；市場依 Yahoo 後綴判斷，alpha 基準自動對應區域。<span class="tag mock">mock 數據</span>`);
+ $('flow').innerHTML=html; await wait(250);
+ // analysts parallel
+ html+=stepHTML('1. 分析師團隊（平行執行，報告齊了才辯論）',analysts.map(k=>`<p><b>${NAMES[k]}</b>（分數 ${fmt(a.scores[k])}）<br>${report(k,a,ticker)}</p>`).join(''),'<span class="tag mock">mock</span>');
+ $('flow').innerHTML=html; saveCk(ticker,date,1); await wait(400);
+ const avg=analysts.reduce((s,k)=>s+a.scores[k],0)/analysts.length;
+ const rounds=+$('debate').value; let debate='';
+ for(let i=1;i<=rounds;i++){
+  debate+=`<p><b>第 ${i} 輪 多方研究員 Bull：</b>分析師平均分數 ${fmt(avg)}，${avg>=0?'多數證據偏多，成長與趨勢站在我們這邊':'即使總分偏空，超賣與估值修復空間值得布局'}，上行空間大於下行。</p>`;
+  debate+=`<p><b>第 ${i} 輪 空方研究員 Bear：</b>波動 ${pct(a.ind.vol)}、P/E ${fmt(a.fund.pe,1)}，${a.ind.rsi>65?'RSI 過熱':'宏觀與情緒隨時反轉'}，把潛在虧損講清楚再談進場。</p>`;
+ }
+ html+=stepHTML('2. 研究員團隊多空辯論（結構化）',debate,'<span class="tag mock">mock 發言</span>');
+ $('flow').innerHTML=html; saveCk(ticker,date,2); await wait(400);
+ const rating=avg>0.45?'Buy 買進':avg>0.15?'Overweight 加碼':avg>-0.15?'Hold 持有':avg>-0.45?'Underweight 減碼':'Sell 賣出';
+ html+=stepHTML('3. 研究經理 Research Manager（deep 模型）',`綜合辯論裁決方向：<b>${rating}</b>（平均分數 ${fmt(avg)}）。原版此角色為 structured-output 代理。`,'<span class="tag subt">子集</span>');
+ $('flow').innerHTML=html; await wait(300);
+ const cash=parseFloat($('cash').value),qty=parseFloat($('qty').value||0),avgp=parseFloat($('avg').value||0);
+ const hasPort=$('cash').value!=='';
+ const alloc=avg>0.45?0.25:avg>0.15?0.15:avg>-0.15?0:avg>-0.45?-0.1:-0.25;
+ const shares=hasPort?Math.floor((cash*Math.abs(alloc))/a.ind.last):Math.floor(10000*Math.abs(alloc)/a.ind.last);
+ const entry=a.ind.last,stop=entry*(avg>=0?0.93:1.07),target=entry*(avg>=0?1.15:0.85);
+ html+=stepHTML('4. 交易員 Trader Agent',`彙整分析師＋研究員報告，決定時機與規模：${alloc>0?'買進':alloc<0?'賣出／減碼':'不動作'} ${shares} 股 @ ${fmt(entry)}（mock 價），停損 ${fmt(stop)}，目標 ${fmt(target)}，資金占比 ${pct(Math.abs(alloc))}。${hasPort?`對照實際持倉：現金 $${cash}、現有 ${qty} 股 @ 成本 ${avgp}（未實現 ${qty?fmt((entry-avgp)*qty):0}）。`:'未提供持倉：建議寫給自行套用部位的讀者（原版語意：未提供 ≠ 空倉）。'}`,'<span class="tag mock">mock</span>');
+ $('flow').innerHTML=html; saveCk(ticker,date,4); await wait(350);
+ const rr=+$('risk').value; let riskHtml='';
+ for(let i=1;i<=rr;i++){
+  riskHtml+=`<p><b>第 ${i} 輪 風控團隊：</b>波動 ${pct(a.ind.vol)}、流動性（mock）${a.ind.vol>0.45?'偏緊，建議縮小規模':'尚可'}、單一部位集中度${hasPort&&qty*a.ind.last>(cash+qty*a.ind.last)*0.5?'偏高，須留意':'可接受'}。${a.ind.vol>0.5?'建議規模打七折並拉近停損。':'維持交易員規模，停損紀律執行。'}</p>`;
+ }
+ html+=stepHTML('5. 風險管理團隊 Risk Management',riskHtml,'<span class="tag mock">mock</span>');
+ $('flow').innerHTML=html; await wait(350);
+ const approved=!(a.ind.vol>0.65&&Math.abs(avg)<0.2);
+ const adjShares=a.ind.vol>0.5?Math.floor(shares*0.7):shares;
+ html+=stepHTML('6. 組合經理 Portfolio Manager（deep 模型）',approved?`核准交易提案${adjShares!==shares?'（規模依風控調整為 '+adjShares+' 股）':''}，送往模擬交易所執行。並已讀取記憶日誌中同代號近期決策與其他代號教訓（子集）。`:'否決交易提案：波動過高且證據不足，不送單。','<span class="tag subt">子集</span>');
+ $('flow').innerHTML=html;
+ const cls=avg>0.15?'pos':avg<-0.15?'neg':'neu';
+ $('decision').innerHTML=`<div class="kpi"><div>五級評等<b class="${cls}">${rating}</b></div><div>綜合分數<b>${fmt(avg)}</b></div><div>組合經理<b>${approved?'核准':'否決'}</b></div><div>紙上成交<b>${approved&&adjShares>0?(alloc>0?'買':'賣')+' '+adjShares+' 股 @ '+fmt(entry):'無'}</b></div></div>
+ <p>模擬交易所成交單（紙上，不下真單）：${approved&&adjShares>0?`${ticker} ${alloc>0?'BUY':'SELL'} ${adjShares} @ ${fmt(entry)}，金額 $${fmt(adjShares*entry)}，停損 ${fmt(stop)}，目標 ${fmt(target)}`:'未成交'}。原版輸出即評等與理由，無券商串接。</p>`;
+ lastState={ticker,date,rating,avg,entry,approved,shares:adjShares,html};
+ $('exportBtn').disabled=false;
+ const mem=JSON.parse(store.getItem('ta_mem')||'[]');
+ mem.push({ticker,date,rating,entry,settled:false});store.setItem('ta_mem',JSON.stringify(mem));renderMem();
+ if($('ckpt').checked)store.removeItem('ta_ck');
+ running=false;$('run').disabled=false;
+}
+function saveCk(t,d,s){if($('ckpt').checked)store.setItem('ta_ck',JSON.stringify({ticker:t,date:d,step:s}))}
+function renderMem(){const mem=JSON.parse(store.getItem('ta_mem')||'[]');
+ $('mem').innerHTML=mem.length?'<table><tr><th>代號</th><th>日期</th><th>評等</th><th>進場(mock)</th><th>結算</th></tr>'+mem.slice(-10).reverse().map(m=>`<tr><td>${m.ticker}</td><td>${m.date}</td><td>${m.rating}</td><td>${fmt(m.entry)}</td><td>${m.settled?`報酬 ${pct(m.ret)}，alpha ${pct(m.alpha)}。反思：${m.reflect}`:'待結算'}</td></tr>`).join('')+'</table>':'<p class="sub">尚無紀錄，執行一次分析後寫入。</p>'}
+$('settle').onclick=()=>{const mem=JSON.parse(store.getItem('ta_mem')||'[]');
+ mem.forEach(m=>{if(!m.settled){const r=rng(hash(m.ticker+m.date+'settle'));m.ret=r()*0.3-0.12;m.alpha=m.ret-(r()*0.15-0.05);m.settled=true;
+ m.reflect=m.alpha>0?'方向與基準相對表現一致，流程有效。':'相對基準落後，下次加重風控與估值權重。'}});
+ store.setItem('ta_mem',JSON.stringify(mem));renderMem()};
+$('run').onclick=()=>run(false);
+$('resume').onclick=()=>{const ck=JSON.parse(store.getItem('ta_ck')||'null');
+ if(!ck){alert('沒有 checkpoint（原版：LangGraph 每節點存 SQLite，成功完成自動清除）。本站子集：中斷時才留存。');return}
+ $('ticker').value=ck.ticker;$('date').value=ck.date;alert('從 checkpoint 續跑：'+ck.ticker+' 已完成至步驟 '+ck.step+'（子集示範，重新跑完整流程）');run(true)};
+$('clearCk').onclick=()=>{store.removeItem('ta_ck');alert('checkpoints 已清除（--clear-checkpoints）')};
+$('exportBtn').onclick=()=>{if(!lastState)return;
+ const doc=`<!DOCTYPE html><html lang="zh-Hant"><meta charset="utf-8"><title>${lastState.ticker} 報告</title><h1>${lastState.ticker} ${lastState.date} — ${lastState.rating}</h1><p>依原版文件重現之展示站產出，mock 數據，非投資建議。</p>${lastState.html}`;
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([doc],{type:'text/html'}));a.download='complete_report.html';a.click()};
+$('btRun').onclick=()=>{const tickers=$('btTickers').value.split(',').map(s=>s.trim().toUpperCase()).filter(Boolean);
+ const start=new Date($('btStart').value),end=new Date($('btEnd').value),every=Math.max(1,+$('btEvery').value||7);
+ const analysts=[...document.querySelectorAll('.an:checked')].map(e=>e.value);let rows=[],groups={};
+ for(const t of tickers)for(let d=new Date(start);d<=end;d.setDate(d.getDate()+every)){
+  const ds=d.toISOString().slice(0,10),a=analyze(t,ds,0);
+  const avg=analysts.reduce((s,k)=>s+a.scores[k],0)/analysts.length;
+  const rating=avg>0.45?'Buy':avg>0.15?'Overweight':avg>-0.15?'Hold':avg>-0.45?'Underweight':'Sell';
+  const r=rng(hash(t+ds+'bt'));const ret=(avg*0.12)+(r()*0.16-0.08),alpha=ret-(r()*0.08-0.03);
+  rows.push({t,ds,rating,ret,alpha});(groups[rating]=groups[rating]||[]).push(alpha);}
+ $('btOut').innerHTML='<p><b>依評等分組平均 alpha（mock）：</b>'+Object.entries(groups).map(([k,v])=>`${k}：${pct(v.reduce((x,y)=>x+y,0)/v.length)}（${v.length} 格）`).join('；')+'</p>'
+ +'<table><tr><th>代號</th><th>日期</th><th>評等</th><th>報酬</th><th>alpha</th></tr>'+rows.map(r=>`<tr><td>${r.t}</td><td>${r.ds}</td><td>${r.rating}</td><td>${pct(r.ret)}</td><td>${pct(r.alpha)}</td></tr>`).join('')+'</table><p class="sub">原版：進場為決策日後第一個收盤（因報告讀到收盤後新聞）；獨立記憶日誌、不寫入個人日誌；同網格以 run_id 續跑跳過已完成格。本站皆 mock。</p>'};
+const COV=[
+['基本面分析師（財報/內在價值/紅旗）','mock','財報數字 mock，邏輯真算分'],
+['情緒分析師（標題+StockTwits+Reddit）','mock','比例 mock，Jev 開關可操作'],
+['新聞分析師（全球新聞/總經/FRED/Polymarket）','mock','總經分數 mock'],
+['技術分析師（MACD/RSI 等指標）','mock','mock 價格序列，SMA/RSI/MACD 真計算'],
+['分析師平行、報告齊才辯論','ok','流程真操作'],
+['多方研究員 Bull','mock','依分數生成發言'],
+['空方研究員 Bear','mock','依風險生成發言'],
+['研究經理（structured output, deep）','subt','裁決邏輯子集'],
+['交易員（時機/規模）','mock','規模/停損/目標真計算，價格 mock'],
+['風控團隊（波動/流動性/調整）','mock','波動真算、流動性 mock'],
+['組合經理核准/否決→模擬交易所','ok','紙上成交真操作'],
+['五級評等 Buy~Sell','ok','由分數映射'],
+['CLI 選擇畫面（代號/日期/provider/深度）','subt','網頁表單對應'],
+['CLI flags 免問答（--ticker 等）','subt','即時生成對應指令'],
+['全球市場 Yahoo 後綴代號','subt','格式接受，數據 mock'],
+['LangGraph 架構','block','本站 JS 重現，未用 LangGraph'],
+['多 LLM provider（OpenAI/Google/Anthropic/xAI/DeepSeek/Qwen/GLM/MiniMax/OpenRouter/Groq/Mistral/Kimi/NVIDIA/Azure/Bedrock/Ollama/openai_compatible/ChatGPT 訂閱）','mock','選單齊全，不連真 API'],
+['quick/deep 雙層模型＋各層 provider','subt','設定可改、顯示於指令與程式碼'],
+['Python TradingAgentsGraph.propagate()','subt','程式碼即時生成，不執行原版'],
+['config（辯論輪數/temperature/語言）','ok','真影響流程'],
+['SEC EDGAR as-filed 基本面（point-in-time）','subt','規則說明＋mock 數字'],
+['Yahoo 基本面/內部人交易歷史 withheld','subt','規則說明'],
+['PortfolioContext 持倉感知','ok','現金/持股真影響規模'],
+['記憶日誌＋結算 alpha＋反思','subt','本站記憶體子集，結算 mock'],
+['checkpoint resume（SQLite）','subt','本站記憶體子集'],
+['回測網格＋alpha 評分＋分組','mock','網格真跑，報酬 mock'],
+['報告儲存 complete_report.html','ok','真匯出下載'],
+['安裝 pip/conda/uv、Python 3.11+','block','文件摘要，不安裝原版'],
+['Docker / Ollama profile / 資料 volume','block','文件摘要'],
+['API 金鑰環境變數全表','subt','文件列示，不收金鑰'],
+['Jev 社群篩選（TYPESAFE）','mock','開關＋mock 計數'],
+['更新檢查/公告（NO_UPDATE_CHECK）','block','僅文件提及'],
+['可重現性說明（temperature/即時數據漂移）','ok','temp=0 種子重現可驗證'],
+['研究用途非投資建議聲明','ok','頂部標示'],
+['引用 arXiv:2412.20138 / Apache-2.0','ok','頁尾列示']];
+const TAG={ok:'<span class="tag ok">已做</span>',mock:'<span class="tag mock">mock</span>',subt:'<span class="tag subt">子集</span>',block:'<span class="tag block">blocked</span>'};
+$('cov').innerHTML='<table><tr><th>#</th><th>原版功能</th><th>狀態</th><th>說明</th></tr>'+COV.map((c,i)=>`<tr><td>${i+1}</td><td>${c[0]}</td><td>${TAG[c[1]]}</td><td>${c[2]}</td></tr>`).join('')+'</table>'
++`<p><b>覆蓋率：${COV.length}/${COV.length} 項盤點；已做 ${COV.filter(c=>c[1]==='ok').length}、mock ${COV.filter(c=>c[1]==='mock').length}、子集 ${COV.filter(c=>c[1]==='subt').length}、blocked ${COV.filter(c=>c[1]==='block').length}。</b></p>`;
+renderMem();draw(analyze('NVDA','2026-09-01',0).prices);
+</script></body></html>
